@@ -2,7 +2,7 @@ package com.jnu.marketplace.ai;
 
 import com.jnu.marketplace.ai.embedding.DisabledEmbeddingProvider;
 import com.jnu.marketplace.ai.embedding.EmbeddingProvider;
-import com.jnu.marketplace.ai.embedding.OpenAiEmbeddingProvider;
+import com.jnu.marketplace.ai.embedding.GeminiEmbeddingProvider;
 import com.jnu.marketplace.ai.search.HybridRanker;
 import com.jnu.marketplace.ai.vector.DisabledVectorStoreGateway;
 import com.jnu.marketplace.ai.vector.QdrantVectorStoreGateway;
@@ -39,19 +39,16 @@ public class AiConfig {
         AiProperties.Embedding embedding = properties.embedding();
         String provider = embedding.provider() == null ? "none" : embedding.provider().trim().toLowerCase(Locale.ROOT);
         switch (provider) {
-            case "openai" -> {
+            case "gemini" -> {
                 if (isBlank(embedding.apiKey())) {
                     throw new IllegalStateException(
-                            "AI is enabled with provider 'openai' but AI_EMBEDDING_API_KEY is not set");
+                            "AI is enabled with provider 'gemini' but AI_EMBEDDING_API_KEY is not set");
                 }
-                if (isBlank(embedding.model())) {
-                    throw new IllegalStateException(
-                            "AI is enabled with provider 'openai' but AI_EMBEDDING_MODEL is not set");
-                }
-                log.info("Embedding provider: openai, model {}, dimension {}", embedding.model(), embedding.dimension());
-                return new OpenAiEmbeddingProvider(
-                        OpenAiEmbeddingProvider.buildClient(embedding),
-                        embedding.model(),
+                String model = isBlank(embedding.model()) ? GeminiEmbeddingProvider.DEFAULT_MODEL : embedding.model().trim();
+                log.info("Embedding provider: gemini, model {}, dimension {}", model, embedding.dimension());
+                return new GeminiEmbeddingProvider(
+                        GeminiEmbeddingProvider.buildClient(embedding),
+                        model,
                         embedding.dimension());
             }
             case "none" -> {
@@ -59,7 +56,7 @@ public class AiConfig {
                 return new DisabledEmbeddingProvider();
             }
             default -> throw new IllegalStateException(
-                    "Unsupported AI_EMBEDDING_PROVIDER '" + provider + "'. Supported values: openai, none");
+                    "Unsupported AI_EMBEDDING_PROVIDER '" + provider + "'. Supported values: gemini, none");
         }
     }
 

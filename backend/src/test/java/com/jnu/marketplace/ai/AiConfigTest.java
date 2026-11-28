@@ -49,8 +49,8 @@ class AiConfigTest {
     void bindsEnvironmentDrivenSettings() {
         runner.withPropertyValues(
                         "app.ai.enabled=true",
-                        "app.ai.embedding.provider=openai",
-                        "app.ai.embedding.model=text-embedding-3-small",
+                        "app.ai.embedding.provider=gemini",
+                        "app.ai.embedding.model=gemini-embedding-001",
                         "app.ai.embedding.api-key=test-key",
                         "app.ai.embedding.timeout=5s",
                         "app.ai.embedding.dimension=1536",
@@ -63,8 +63,8 @@ class AiConfigTest {
                 .run(context -> {
                     AiProperties properties = context.getBean(AiProperties.class);
                     assertThat(properties.enabled()).isTrue();
-                    assertThat(properties.embedding().provider()).isEqualTo("openai");
-                    assertThat(properties.embedding().model()).isEqualTo("text-embedding-3-small");
+                    assertThat(properties.embedding().provider()).isEqualTo("gemini");
+                    assertThat(properties.embedding().model()).isEqualTo("gemini-embedding-001");
                     assertThat(properties.embedding().apiKey()).isEqualTo("test-key");
                     assertThat(properties.embedding().timeout()).isEqualTo(Duration.ofSeconds(5));
                     assertThat(properties.embedding().dimension()).isEqualTo(1536);
@@ -89,16 +89,6 @@ class AiConfigTest {
     }
 
     @Test
-    void enabledOpenAiWithoutKeyFailsStartupWithoutLeakingAnything() {
-        runner.withPropertyValues("app.ai.enabled=true", "app.ai.embedding.provider=openai",
-                        "app.ai.qdrant.url=http://qdrant.test")
-                .run(context -> {
-                    assertThat(context).hasFailed();
-                    assertThat(context.getStartupFailure().getMessage()).contains("AI_EMBEDDING_API_KEY");
-                });
-    }
-
-    @Test
     void enabledWithoutQdrantUrlFailsStartup() {
         runner.withPropertyValues("app.ai.enabled=true")
                 .run(context -> {
@@ -115,15 +105,31 @@ class AiConfigTest {
     }
 
     @Test
-    void enabledOpenAiWithKeySelectsTheRealProvider() {
-        // The runner does not load application.properties, so the model is set explicitly here.
+    void openAiIsNoLongerASupportedProvider() {
         runner.withPropertyValues("app.ai.enabled=true", "app.ai.embedding.provider=openai",
-                        "app.ai.embedding.api-key=placeholder", "app.ai.embedding.model=text-embedding-3-small",
-                        "app.ai.qdrant.url=http://qdrant.test")
+                        "app.ai.embedding.api-key=placeholder", "app.ai.qdrant.url=http://qdrant.test")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void enabledGeminiWithKeySelectsGeminiAndDefaultsTheModel() {
+        runner.withPropertyValues("app.ai.enabled=true", "app.ai.embedding.provider=gemini",
+                        "app.ai.embedding.api-key=placeholder", "app.ai.qdrant.url=http://qdrant.test")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(EmbeddingProvider.class))
-                            .isInstanceOf(com.jnu.marketplace.ai.embedding.OpenAiEmbeddingProvider.class);
+                    EmbeddingProvider provider = context.getBean(EmbeddingProvider.class);
+                    assertThat(provider).isInstanceOf(com.jnu.marketplace.ai.embedding.GeminiEmbeddingProvider.class);
+                    assertThat(provider.modelId()).isEqualTo("gemini-embedding-001");
+                });
+    }
+
+    @Test
+    void enabledGeminiWithoutKeyFailsStartup() {
+        runner.withPropertyValues("app.ai.enabled=true", "app.ai.embedding.provider=gemini",
+                        "app.ai.qdrant.url=http://qdrant.test")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure().getMessage()).contains("AI_EMBEDDING_API_KEY");
                 });
     }
 
